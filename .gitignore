@@ -10,6 +10,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Local runtime/state overrides
+# Local runtime/state & machine-specific settings overrides
 .cache/
 .local-state/
+core/hypr/local.lua
+core/colorshell/hypr-settings.json

@@ -6,10 +6,67 @@
         "position_h": "right",
         "position_v": "top",
         "dismiss_on_unhover": false,
-        "hold_on_hover": true
+        "hold_on_hover": true,
+        "monitor": "",
+        "play_sound": false,
+        "sound_sink": ""
     },
     "night_light": {
         "save_on_shutdown": true
+    },
+    "bar": {
+        "position": "top",
+        "floating": true,
+        "height": 38,
+        "margin_x": 56,
+        "border_radius": 12,
+        "opacity": 0.92,
+        "left_modules": [
+            "workspaces",
+            "tray",
+            "focused_window"
+        ],
+        "center_modules": [
+            "island"
+        ],
+        "right_modules": [
+            "sys_stats",
+            "status"
+        ],
+        "custom_modules": [],
+        "show_sys_stats": true,
+        "show_cpu": true,
+        "show_ram": true,
+        "show_disk": true,
+        "show_battery": true,
+        "show_focused_window": true,
+        "show_tray": true
+    },
+    "control_center": {
+        "position_h": "right",
+        "width": 404,
+        "default_tab": "main",
+        "show_user": true,
+        "show_quick_actions": true,
+        "show_wifi_tile": true,
+        "show_bt_tile": true,
+        "show_nightlight_tile": true,
+        "show_dnd_tile": true,
+        "show_device_shortcuts": true,
+        "show_volume_slider": true,
+        "show_mic_slider": true,
+        "show_brightness_slider": true,
+        "show_recording_card": true
+    },
+    "desktop_widgets": {
+        "clock_enabled": true,
+        "clock_scale": 1.0,
+        "weather_enabled": true,
+        "weather_source": "auto",
+        "weather_city": "",
+        "weather_unit": "C",
+        "cava_enabled": true,
+        "cava_opacity": 0.9
     },
     "screen_recording": {
         "capture_mode": "screen",

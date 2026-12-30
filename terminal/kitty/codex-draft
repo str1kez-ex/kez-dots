@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+"""Select a long Codex draft via its external-editor interface."""
+import curses
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def select_draft(screen, path):
+    draft = path.read_bytes()
+    curses.curs_set(0)
+    curses.set_escdelay(40)
+    screen.keypad(True)
+    message = "Ctrl+C  копировать    Backspace  очистить    Esc  назад"
+    while True:
+        height, width = screen.getmaxyx()
+        screen.erase()
+        # curses displays the text without interpreting terminal escapes.
+        try:
+            screen.addstr(0, 0, draft.decode("utf-8"), curses.A_REVERSE)
+        except curses.error:
+            pass  # The entire draft is selected even if the preview is clipped.
+        screen.move(height - 1, 0)
+        screen.clrtoeol()
+        screen.addnstr(message, max(0, width - 1), curses.A_BOLD)
+        key = screen.getch()
+        if key == 3:
+            result = subprocess.run(["wl-copy"], input=draft, stderr=subprocess.DEVNULL)
+            message = ("Скопировано" if result.returncode == 0 else "Ошибка копирования") + "    Backspace  очистить    Esc  назад"
+        elif key in (curses.KEY_BACKSPACE, curses.KEY_DC, 8, 127):
+            path.write_bytes(b"")
+            return
+        elif key not in (1, curses.KEY_RESIZE):
+            return
+
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1]) if len(sys.argv) == 2 else None
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    if (path is None or path.parent != home / "editor" or not path.match(".tmp*.md")
+            or Path(f"/proc/{os.getppid()}/comm").read_text().strip() != "codex"):
+        os.execvp("micro", ["micro", *sys.argv[1:]])
+    def run(screen):
+        curses.raw()
+        select_draft(screen, path)
+    curses.wrapper(run)

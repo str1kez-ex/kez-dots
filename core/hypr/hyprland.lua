@@ -332,6 +332,7 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mainMod .. " + space", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(bin .. "colorshell toggle -w control-center"))
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(bin .. "colorshell settings"))
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(bin .. "colorshell island"))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(bin .. "colorshell record toggle"))
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(bin .. "colorshell toggle -w logout-menu"))
@@ -556,6 +557,48 @@ hl.window_rule({
     size   = "880 640",
     center = true,
 })
+
+-- kezz dot's Global Settings: floating centered window (opaque unless preview mode active)
+hl.window_rule({
+    name    = "kezz-settings-floating",
+    match   = { title = "^(kezz dot's — Настройки)$" },
+
+    float   = true,
+    size    = "1060 700",
+    center  = true,
+    opacity = "1.0 override 1.0 override",
+})
+
+-- Load confirmed device/color/cursor state before machine-local overrides.
+hl.window_rule({
+    name   = "colorshell-devices",
+    match  = { class = "^org[.]colorshell[.]Devices$" },
+    float  = true,
+    center = true,
+})
+
+local cs_dir = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/colorshell/"
+for _, file in ipairs({"pointer.lua", "cursor.lua", "displays.lua", "color.lua"}) do
+    local path = cs_dir .. file
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        local ok, err = pcall(dofile, path)
+        if not ok then print("Colorshell device preferences: " .. tostring(err)) end
+    end
+end
+
+local function cs_sync_color()
+    local profile = io.open(cs_dir .. "color.json", "r")
+    if profile then
+        profile:close()
+        hl.exec_cmd('python3 "${XDG_CONFIG_HOME:-$HOME/.config}/colorshell/device_backend.py" --sync-color')
+    end
+end
+
+hl.on("hyprland.start", cs_sync_color)
+hl.on("monitor.added", cs_sync_color)
+hl.on("monitor.removed", cs_sync_color)
 
 -- Optional machine-local overrides (~/.config/hypr/local.lua)
 pcall(require, "local")

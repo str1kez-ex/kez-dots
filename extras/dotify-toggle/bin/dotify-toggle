@@ -2,7 +2,35 @@
 import json
 import os
 import subprocess
+import signal
 import sys
+import time
+from pathlib import Path
+
+
+def recover_crashed_window(pid):
+    """Restart only Dotify windows whose WebKit UI process has exited."""
+    if not isinstance(pid, int) or pid <= 1:
+        return False
+    proc = Path(f"/proc/{pid}")
+    try:
+        for attempt in range(2):
+            if (proc / "exe").resolve(strict=True) != Path("/usr/bin/dotify"):
+                return False
+            children = (proc / f"task/{pid}/children").read_text().split()
+            names = {Path(f"/proc/{child}/comm").read_text().strip() for child in children}
+            if "WebKitWebProces" in names or "WebKitNetworkPr" not in names:
+                return False
+            if not attempt:
+                time.sleep(1)
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(40):
+            if not proc.exists():
+                return True
+            time.sleep(0.05)
+    except OSError:
+        return False
+    return False
 
 
 def main() -> int:
@@ -25,7 +53,7 @@ def main() -> int:
     # Prefer mapped window
     matches.sort(key=lambda c: (bool(c.get("mapped")), c.get("focusHistoryID", 999) == 0), reverse=True)
 
-    if matches:
+    if matches and not recover_crashed_window(matches[0].get("pid")):
         target = matches[0]
         addr = target.get("address", "")
         ws = target.get("workspace") or {}
