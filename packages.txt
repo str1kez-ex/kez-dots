@@ -17,14 +17,26 @@ playerctl
 adwaita-fonts
 ttf-roboto
 xdg-user-dirs
+python
+patch
+python-gobject
+python-cairo
+gtk4
+gsettings-desktop-schemas
+glslang
 ffmpeg
 grim
 slurp
 
 [core-optional]
 hyprlock
+ddcutil
+libpulse
+sound-theme-freedesktop
 
 [terminal]
+python
+wl-clipboard
 kitty
 fish
 starship

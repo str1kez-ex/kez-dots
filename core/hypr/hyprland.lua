@@ -557,5 +557,33 @@ hl.window_rule({
     center = true,
 })
 
+-- Load confirmed device preferences before any explicit machine-local overrides.
+hl.window_rule({
+    name = "colorshell-devices",
+    match = { class = "^org[.]colorshell[.]Devices$" },
+    float = true,
+    center = true,
+})
+local cs_dir = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/colorshell/"
+for _, file in ipairs({"pointer.lua", "cursor.lua", "displays.lua", "color.lua"}) do
+    local path = cs_dir .. file
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        local ok, err = pcall(dofile, path)
+        if not ok then print("Colorshell device preferences: " .. tostring(err)) end
+    end
+end
+local function cs_sync_color()
+    local profile = io.open(cs_dir .. "color.json", "r")
+    if profile then
+        profile:close()
+        hl.exec_cmd('python3 "${XDG_CONFIG_HOME:-$HOME/.config}/colorshell/device_backend.py" --sync-color')
+    end
+end
+hl.on("hyprland.start", cs_sync_color)
+hl.on("monitor.added", cs_sync_color)
+hl.on("monitor.removed", cs_sync_color)
+
 -- Optional machine-local overrides (~/.config/hypr/local.lua)
 pcall(require, "local")

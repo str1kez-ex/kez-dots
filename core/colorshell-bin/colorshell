@@ -52336,8 +52336,41 @@ WDJSbFl5SXNJQ0pmY21WalpXbDJaV1JmWkdWaklpd2dJbDloSWl3Z0lsOXBibWwwSWl3Z0lrZFBZ
 bXBsWTNRaUxDQWlSMmx2SWl3Z0lrZE1hV0lpTENBaVh5SXNJQ0pUYjJOclpYUkRiR2tpTENBaVpX
 NWpiMlJsY2lJc0lDSnpiMk5yWlhSZlpHVm1ZWFZzZENJc0lDSkhUR2xpSWl3Z0lrZHBieUlzSUNK
 QlpIY2lMQ0FpWDJsdWFYUWlMQ0FpWDJFaUxDQWlRV1IzSWl3Z0lrZE1hV0lpTENBaVIybHZJaXdn
-SW1WdVkyOWtaWElpTENBaWMyOWphMlYwWDJSbFptRjFiSFFpWFFwOUNnPT0K' | base64 --decode > "$file"
-chmod +x $file
+SW1WdVkyOWtaWElpTENBaWMyOWphMlYwWDJSbFptRjFiSFFpWFFwOUNnPT0K' | base64 --decode > "$file" || exit 1
+cfg="$XDG_CONFIG_HOME/colorshell"
+sed -i -e 's|expandPath("/home/[^"]*/colorshell/resources.gresource")|GLib.get_user_data_dir() + "/colorshell/resources.gresource"|' \
+    -e 's/Gio10.File.new_for_path(loaded)/Gio10.File.new_for_path(expandPath(loaded))/g' "$file" || exit 1
 
-
-LD_PRELOAD='/usr/lib/libgtk4-layer-shell.so' $file $@
+# Keep the bundled agy tab unless the user selects Codex or already uses it instead.
+ai=${COLORSHELL_AI:-auto}
+if [[ "$ai" == auto ]] && ! command -v agy >/dev/null && [[ ! -x "$HOME/.local/bin/agy" ]]; then
+    if command -v codex >/dev/null || [[ -x "$HOME/.local/bin/codex" ]]; then
+        ai=codex
+    fi
+fi
+if [[ "$ai" == codex ]]; then
+    # Prepare the optional integration separately so a new bundle can still start.
+    if [[ -r "$cfg/ai-provider.js" && -r "$cfg/codex-history.py" && -r "$cfg/opencode-history.py" ]] &&
+       patch -s --batch --forward --fuzz=0 -r - -o "$file.ai" "$file" < "$cfg/codex.patch" &&
+       sed -i -f "$cfg/ai-ui.sed" "$file.ai" &&
+       sed -i -e "/^var EXPANDED_WIDTH = /r $cfg/ai-provider.js" "$file.ai" &&
+       grep -q '^const SharedAiTab = AiTab;' "$file.ai" &&
+       grep -q '"opencode-chats": createAiHistory' "$file.ai"; then
+        mv -f "$file.ai" "$file" || exit 1
+    else
+        rm -f "$file.ai"
+        echo "Colorshell: could not add Codex/OpenCode, keeping bundled AI tab" >&2
+    fi
+fi
+# Insert the device row in QuickDeck, alongside the network and audio controls.
+if [[ -r "$cfg/devices.js" && -r "$cfg/devices.py" ]]; then
+    sed -i -e "/^var QuickDeck = /,/^};$/ { /^};$/r $cfg/devices.js" -e '}' \
+           -e '/^var QuickDeck = /,/^};$/ { /class: "g-card", orientation: Gtk.Orientation.VERTICAL, spacing: 8, children:/i\
+    localDeviceButtons(),
+    }' "$file" || exit 1
+fi
+if [[ -r "$cfg/notifications.sed" ]]; then
+    sed -i -f "$cfg/notifications.sed" "$file" || exit 1
+fi
+chmod +x "$file" || exit 1
+LD_PRELOAD='/usr/lib/libgtk4-layer-shell.so' "$file" "$@"

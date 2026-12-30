@@ -433,7 +433,8 @@ install_packages() {
         repo_pkgs+=(
             hyprland hyprpaper hyprpicker gjs libadwaita socat libnotify
             wireplumber brightnessctl network-manager-applet playerctl
-            adwaita-fonts ttf-roboto xdg-user-dirs
+            adwaita-fonts ttf-roboto xdg-user-dirs python patch
+            python-gobject python-cairo gtk4 gsettings-desktop-schemas glslang
         )
         if [[ "$NON_INTERACTIVE" == false ]] && confirm_prompt "Добавить hyprlock для экрана блокировки?" "Y"; then
             repo_pkgs+=(hyprlock)
@@ -441,7 +442,7 @@ install_packages() {
     fi
 
     if [[ "${MODULE_SELECTED[terminal]}" -eq 1 ]]; then
-        repo_pkgs+=(kitty fish starship fastfetch eza bat)
+        repo_pkgs+=(kitty fish starship fastfetch eza bat python wl-clipboard)
     fi
 
     if [[ "${MODULE_SELECTED[visuals]}" -eq 1 ]]; then

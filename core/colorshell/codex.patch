@@ -1,0 +1,483 @@
+--- colorshell
++++ colorshell
+@@ -13961,25 +13961,12 @@
+ import Gio21 from "gi://Gio?version=2.0";
+ import GLib25 from "gi://GLib?version=2.0";
+ Gio21._promisify(Gio21.Subprocess.prototype, "communicate_utf8_async", "communicate_utf8_finish");
+-var QUOTA_TTL_MS = 9e4;
+-function formatModelName(raw) {
+-  if (!raw) return "Unknown";
+-  return raw.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+-}
++const codexReader = GLib25.build_filenamev([GLib25.get_user_config_dir(), "colorshell", "codex-history.py"]);
+ function formatTokenCount(n) {
+   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+   if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+   if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+   return `${n}`;
+-}
+-function parseIsoToUnix(iso) {
+-  if (!iso) return null;
+-  try {
+-    const dt = GLib25.DateTime.new_from_iso8601(iso, null);
+-    return dt ? dt.to_unix() : null;
+-  } catch {
+-    return null;
+-  }
+ }
+ function formatResetTiming(resetUnix, nowLocal) {
+   if (resetUnix === null)
+@@ -14019,39 +14006,6 @@
+   }
+   return { resetInText, resetAtText };
+ }
+-function formatChatTime(rawTime, nowLocal) {
+-  if (!rawTime) return "\u2014";
+-  try {
+-    const dt = GLib25.DateTime.new_from_iso8601(rawTime.trim().replace(" ", "T"), null);
+-    if (!dt) return "\u2014";
+-    const local = dt.to_local();
+-    const todayStr = nowLocal.format("%Y-%m-%d");
+-    const yesterdayStr = nowLocal.add_days(-1).format("%Y-%m-%d");
+-    const targetStr = local.format("%Y-%m-%d");
+-    const hm = local.format("%H:%M") ?? "";
+-    if (targetStr === todayStr) return `\u0421\u0435\u0433\u043E\u0434\u043D\u044F, ${hm}`;
+-    if (targetStr === yesterdayStr) return `\u0412\u0447\u0435\u0440\u0430, ${hm}`;
+-    return (local.format("%e %b, %H:%M") ?? hm).trim();
+-  } catch {
+-    return "\u2014";
+-  }
+-}
+-function parseWorkspacePath(workspaceUrisJson, fallbackHome) {
+-  try {
+-    const uris = JSON.parse(workspaceUrisJson);
+-    if (Array.isArray(uris)) {
+-      for (const u of uris) {
+-        if (typeof u === "string" && u.startsWith("file://")) {
+-          const p = decodeURIComponent(u.replace(/^file:\/\//, ""));
+-          if (Gio21.File.new_for_path(p).query_exists(null))
+-            return p;
+-        }
+-      }
+-    }
+-  } catch {
+-  }
+-  return fallbackHome;
+-}
+ var _stats_dec2, _a39, _AiUsage_decorators, _subscribers2, _timerId3, _refreshing, _quotaRefreshing, _lastQuotaFetchMs, _prefetchScheduled, _rawQuota, _stats2, _init39;
+ _AiUsage_decorators = [register({ GTypeName: "ClshAiUsage" })];
+ var _AiUsage = class _AiUsage extends (_a39 = GObject.Object, _stats_dec2 = [getter(Object)], _a39) {
+@@ -14065,7 +14019,7 @@
+     __privateAdd(this, _lastQuotaFetchMs, 0);
+     __privateAdd(this, _prefetchScheduled, false);
+     __privateAdd(this, _rawQuota, {
+-      groupName: "Gemini Models",
++      groupName: "Codex",
+       groupModels: "",
+       fiveHour: null,
+       weekly: null,
+@@ -14081,15 +14035,12 @@
+       outputTokens: 0,
+       todayTokens: 0,
+       topModel: "\u2014",
+-      models: [],
+-      proxyRoute: "\u2014",
+-      proxyLatencyMs: null,
+-      proxyAnswers: 0,
++      version: "—", missing: 0,
+       lastUpdatedText: "\u2014",
+       quota: {
+         loading: false,
+         error: null,
+-        groupName: "Gemini Models",
++        groupName: "Codex",
+         groupModels: "",
+         fiveHour: null,
+         weekly: null,
+@@ -14145,14 +14096,12 @@
+     __privateWrapper(this, _subscribers2)._++;
+     if (__privateGet(this, _subscribers2) === 1) {
+       this.refresh().catch(console.error);
+-      this.refreshQuota(false).catch(console.error);
+-      __privateSet(this, _timerId3, GLib25.timeout_add(GLib25.PRIORITY_DEFAULT, 4e3, () => {
++      __privateSet(this, _timerId3, GLib25.timeout_add(GLib25.PRIORITY_DEFAULT, 15e3, () => {
+         if (__privateGet(this, _subscribers2) <= 0) {
+           __privateSet(this, _timerId3, null);
+           return GLib25.SOURCE_REMOVE;
+         }
+         this.refresh().catch(console.error);
+-        this.refreshQuota(false).catch(console.error);
+         return GLib25.SOURCE_CONTINUE;
+       }));
+     }
+@@ -14165,225 +14114,44 @@
+     }
+   }
+   async refreshQuota(force = true) {
+-    if (__privateGet(this, _quotaRefreshing))
++    if (force || !__privateGet(this, _lastQuotaFetchMs)) await this.refresh(true);
++  }
++  openConversation(id, path) {
++    const home = GLib25.get_home_dir();
++    const program = GLib25.find_program_in_path("codex") || home + "/.local/bin/codex";
++    if (!GLib25.file_test(program, GLib25.FileTest.IS_EXECUTABLE)) {
++      console.warn("Codex CLI не найден");
+       return;
+-    const nowMs = Date.now();
+-    const nowUnix = Math.floor(nowMs / 1e3);
+-    const isBucketExpired = (b) => b !== null && b.resetUnix !== null && b.resetUnix <= nowUnix;
+-    const bucketExpired = isBucketExpired(__privateGet(this, _rawQuota).fiveHour) || isBucketExpired(__privateGet(this, _rawQuota).weekly);
+-    if (!force && __privateGet(this, _lastQuotaFetchMs) > 0 && !bucketExpired && nowMs - __privateGet(this, _lastQuotaFetchMs) < QUOTA_TTL_MS)
+-      return;
+-    const home = GLib25.get_home_dir();
+-    const agyPath = GLib25.find_program_in_path("agy") ?? `${home}/.local/bin/agy`;
+-    if (!Gio21.File.new_for_path(agyPath).query_exists(null)) {
+-      __privateGet(this, _rawQuota).error = "CLI agy \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D";
++    }
++    const term = generalConfig.getProperty("aliases.terminal", "string") || "kitty";
++    const launcher = new Gio21.SubprocessLauncher({flags: Gio21.SubprocessFlags.NONE});
++    launcher.set_cwd(path && GLib25.file_test(path, GLib25.FileTest.IS_DIR) ? path : home);
++    launcher.unsetenv("LD_PRELOAD");
++    launcher.spawnv([term, "-e", program, ...(id ? ["resume", id] : [])]);
++  }
++  async refresh(manual = false) {
++    if (__privateGet(this, _refreshing)) return;
++    __privateSet(this, _refreshing, true);
++    if (manual) {
++      __privateSet(this, _quotaRefreshing, true);
+       this.publishQuotaOnly();
+-      return;
+-    }
+-    __privateSet(this, _quotaRefreshing, true);
+-    __privateGet(this, _rawQuota).error = null;
+-    this.publishQuotaOnly();
++    }
+     try {
+-      const proc = Gio21.Subprocess.new(
+-        [agyPath, "usage", "--json"],
+-        Gio21.SubprocessFlags.STDOUT_PIPE | Gio21.SubprocessFlags.STDERR_PIPE
+-      );
++      const proc = Gio21.Subprocess.new(["/usr/bin/python3", "-I", codexReader],
++        Gio21.SubprocessFlags.STDOUT_PIPE | Gio21.SubprocessFlags.STDERR_PIPE);
+       const [stdout, stderr] = await proc.communicate_utf8_async(null, null);
+-      if (!proc.get_successful()) {
+-        __privateGet(this, _rawQuota).error = (stderr?.trim() || "\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0438\u044F \u043B\u0438\u043C\u0438\u0442\u043E\u0432").slice(0, 80);
+-        return;
+-      }
+-      const jsonLine = (stdout ?? "").split("\n").map((l) => l.trim()).find((l) => l.startsWith("{"));
+-      if (!jsonLine) {
+-        __privateGet(this, _rawQuota).error = "\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442 \u043E\u0442 agy usage";
+-        return;
+-      }
+-      const parsed = JSON.parse(jsonLine);
+-      const groups = parsed.command?.data?.groups ?? [];
+-      const primary = groups[0];
+-      if (!primary) {
+-        __privateGet(this, _rawQuota).error = "\u041D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 \u043F\u043E \u043B\u0438\u043C\u0438\u0442\u0430\u043C";
+-        return;
+-      }
+-      let fiveHour = null;
+-      let weekly = null;
+-      for (const g of groups) {
+-        for (const b of g.buckets ?? []) {
+-          const frac = typeof b.remaining_fraction === "number" ? b.remaining_fraction : 0;
+-          const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+-          const iso = b.reset_time ?? "";
+-          const bucket = {
+-            id: b.id ?? b.window ?? "",
+-            window: b.window ?? "",
+-            remainingPercent: pct,
+-            resetTimeIso: iso,
+-            resetUnix: parseIsoToUnix(iso)
+-          };
+-          if (b.window === "5h" && !fiveHour)
+-            fiveHour = bucket;
+-          else if (b.window === "weekly" && !weekly)
+-            weekly = bucket;
+-        }
+-      }
+-      const modelsDesc = (primary.description ?? "").replace(/^Models within this group:\s*/i, "").trim();
+-      __privateSet(this, _rawQuota, {
+-        groupName: primary.name || "Gemini Models",
+-        groupModels: modelsDesc,
+-        fiveHour,
+-        weekly,
+-        error: null,
+-        fetchedAtText: GLib25.DateTime.new_now_local().format("%H:%M") ?? "\u2014"
+-      });
++      if (!proc.get_successful()) throw Error(stderr);
++      const data = JSON.parse(stdout);
++      __privateSet(this, _rawQuota, data.quota);
+       __privateSet(this, _lastQuotaFetchMs, Date.now());
++      __privateSet(this, _stats2, {...data, lastUpdatedText: GLib25.DateTime.new_now_local().format("%H:%M:%S")});
+     } catch (e) {
+-      __privateGet(this, _rawQuota).error = (e instanceof Error ? e.message : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u043A\u0432\u043E\u0442\u044B").slice(0, 80);
++      console.error("Codex", e);
++      __privateSet(this, _rawQuota, {groupName:"Codex", error:"Не удалось прочитать данные Codex", fiveHour:null, weekly:null, fetchedAtText:"—"});
+     } finally {
++      __privateSet(this, _refreshing, false);
+       __privateSet(this, _quotaRefreshing, false);
+       this.publishQuotaOnly();
+-    }
+-  }
+-  openConversation(conversationId, workspacePath) {
+-    const home = GLib25.get_home_dir();
+-    const agyPath = GLib25.find_program_in_path("agy") ?? `${home}/.local/bin/agy`;
+-    const term = generalConfig.getProperty("aliases.terminal", "string") || "kitty";
+-    const cwd = workspacePath && Gio21.File.new_for_path(workspacePath).query_exists(null) ? workspacePath : home;
+-    const argv = conversationId ? [term, "-e", agyPath, "-r", conversationId] : [term, "-e", agyPath];
+-    try {
+-      const launcher = new Gio21.SubprocessLauncher({
+-        flags: Gio21.SubprocessFlags.NONE
+-      });
+-      launcher.set_cwd(cwd);
+-      launcher.spawnv(argv);
+-    } catch (e) {
+-      console.error("AiUsage: couldn't open conversation:", e);
+-    }
+-  }
+-  async loadChats(home, nowLocal) {
+-    const dbPath = `${home}/.gemini/antigravity-cli/conversation_summaries.db`;
+-    const sqliteBin = GLib25.find_program_in_path("sqlite3");
+-    if (!sqliteBin || !Gio21.File.new_for_path(dbPath).query_exists(null))
+-      return __privateGet(this, _stats2).chats;
+-    try {
+-      const query = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status FROM conversation_summaries WHERE parent_conversation_id = '' AND killed = 0 ORDER BY last_modified_time DESC LIMIT 40;";
+-      const proc = Gio21.Subprocess.new(
+-        [sqliteBin, "-readonly", "-json", dbPath, query],
+-        Gio21.SubprocessFlags.STDOUT_PIPE | Gio21.SubprocessFlags.STDERR_PIPE
+-      );
+-      const [stdout] = await proc.communicate_utf8_async(null, null);
+-      if (!proc.get_successful() || !stdout?.trim())
+-        return __privateGet(this, _stats2).chats;
+-      const rows = JSON.parse(stdout);
+-      return rows.filter((r) => Boolean(r.conversation_id)).map((r) => {
+-        const title = (r.title?.trim() || r.preview?.trim() || "\u0411\u0435\u0437 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F").replace(/\s+/g, " ");
+-        return {
+-          id: r.conversation_id,
+-          title,
+-          stepCount: r.step_count ?? 0,
+-          modifiedText: formatChatTime(r.last_modified_time ?? "", nowLocal),
+-          workspacePath: parseWorkspacePath(r.workspace_uris ?? "[]", home),
+-          isRunning: r.status === "CASCADE_RUN_STATUS_RUNNING"
+-        };
+-      });
+-    } catch {
+-      return __privateGet(this, _stats2).chats;
+-    }
+-  }
+-  async refresh() {
+-    if (__privateGet(this, _refreshing))
+-      return;
+-    __privateSet(this, _refreshing, true);
+-    try {
+-      const home = GLib25.get_home_dir();
+-      const brainDir = Gio21.File.new_for_path(`${home}/.gemini/antigravity-cli/brain`);
+-      const nowLocal = GLib25.DateTime.new_now_local();
+-      const todayPrefix = nowLocal.format("%Y-%m-%d") ?? "";
+-      let conversations = 0;
+-      let requestsTotal = 0;
+-      let requestsToday = 0;
+-      let inputTokens = 0;
+-      let cacheReadTokens = 0;
+-      let outputTokens = 0;
+-      let todayTokens = 0;
+-      const modelCounts = {};
+-      if (brainDir.query_exists(null)) {
+-        const enumerator = brainDir.enumerate_children("standard::name,standard::type", Gio21.FileQueryInfoFlags.NONE, null);
+-        let info;
+-        const paths = [];
+-        while ((info = enumerator.next_file(null)) !== null) {
+-          if (info.get_file_type() !== Gio21.FileType.DIRECTORY)
+-            continue;
+-          const logPath = `${brainDir.peek_path()}/${info.get_name()}/.system_generated/logs/transcript.jsonl`;
+-          if (Gio21.File.new_for_path(logPath).query_exists(null))
+-            paths.push(logPath);
+-        }
+-        conversations = paths.length;
+-        await Promise.all(paths.map(async (p) => {
+-          try {
+-            const content = await readFileAsync(p);
+-            for (const line of content.split("\n")) {
+-              if (!line.trim() || !line.includes('"model"'))
+-                continue;
+-              const d = JSON.parse(line);
+-              if (d.model && (d.input_tokens !== void 0 || d.output_tokens !== void 0)) {
+-                requestsTotal++;
+-                const inp = d.input_tokens ?? 0;
+-                const cache = d.cache_read_tokens ?? 0;
+-                const out = d.output_tokens ?? 0;
+-                inputTokens += inp;
+-                cacheReadTokens += cache;
+-                outputTokens += out;
+-                if (d.created_at?.startsWith(todayPrefix)) {
+-                  requestsToday++;
+-                  todayTokens += inp + cache + out;
+-                }
+-                const name = formatModelName(d.model);
+-                modelCounts[name] = (modelCounts[name] ?? 0) + 1;
+-              }
+-            }
+-          } catch {
+-          }
+-        }));
+-      }
+-      const models = Object.entries(modelCounts).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+-      let proxyRoute = "\u2014";
+-      let proxyLatencyMs = null;
+-      let proxyAnswers = 0;
+-      const gatePath = `${home}/.local/share/agunlocker/gate.json`;
+-      try {
+-        if (Gio21.File.new_for_path(gatePath).query_exists(null)) {
+-          const gate = JSON.parse(await readFileAsync(gatePath));
+-          proxyRoute = gate.route || "\u2014";
+-          if (Array.isArray(gate.routes)) {
+-            for (const r of gate.routes) {
+-              proxyAnswers += r.answers ?? 0;
+-              if (r.label === proxyRoute && typeof r.latency_ms === "number")
+-                proxyLatencyMs = r.latency_ms;
+-            }
+-          }
+-        }
+-      } catch {
+-      }
+-      const chats = await this.loadChats(home, nowLocal);
+-      __privateSet(this, _stats2, {
+-        conversations,
+-        requestsTotal,
+-        requestsToday,
+-        inputTokens,
+-        cacheReadTokens,
+-        outputTokens,
+-        todayTokens,
+-        topModel: models[0]?.name ?? "\u2014",
+-        models: models.slice(0, 3),
+-        proxyRoute,
+-        proxyLatencyMs,
+-        proxyAnswers,
+-        lastUpdatedText: nowLocal.format("%H:%M:%S") ?? "\u2014",
+-        quota: this.buildQuotaState(nowLocal),
+-        chats
+-      });
+-      this.notify("stats");
+-    } finally {
+-      __privateSet(this, _refreshing, false);
+     }
+   }
+ };
+@@ -14411,7 +14179,7 @@
+ }
+ function formatBucketReset(bucket, loading) {
+   if (!bucket)
+-    return loading ? "\u0417\u0430\u043F\u0440\u043E\u0441 \u043A agy\u2026" : "\u041D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445";
++    return loading ? "\u0417\u0430\u043F\u0440\u043E\u0441 \u043A Codex\u2026" : "\u041D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445";
+   return `\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0441\u044F ${bucket.resetInText} \xB7 ${bucket.resetAtText}`;
+ }
+ var AiTab = () => {
+@@ -14432,7 +14200,7 @@
+           /* @__PURE__ */ jsxs(Gtk.Box, { spacing: 8, children: [
+             /* @__PURE__ */ jsx(Gtk.Box, { class: "metric-badge ai", valign: Gtk.Align.CENTER, children: /* @__PURE__ */ jsx(Gtk.Image, { iconName: "applications-science-symbolic" }) }),
+             /* @__PURE__ */ jsxs(Gtk.Box, { orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER, children: [
+-              /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0435 \u0418\u0418" }),
++              /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "Использование Codex" }),
+               /* @__PURE__ */ jsx(
+                 Gtk.Label,
+                 {
+@@ -14469,7 +14237,7 @@
+         /* @__PURE__ */ jsxs(Gtk.Box, { class: "m3-card ai-limits-card", orientation: Gtk.Orientation.VERTICAL, spacing: 9, children: [
+           /* @__PURE__ */ jsxs(Gtk.Box, { spacing: 8, children: [
+             /* @__PURE__ */ jsxs(Gtk.Box, { orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER, children: [
+-              /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "\u041B\u0438\u043C\u0438\u0442\u044B \u043A\u0432\u043E\u0442\u044B" }),
++              /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "Остаток лимитов Codex" }),
+               /* @__PURE__ */ jsx(
+                 Gtk.Label,
+                 {
+@@ -14571,7 +14339,7 @@
+         ] }),
+         /* @__PURE__ */ jsxs(Gtk.Box, { class: "m3-card ai-chats-launcher-card", orientation: Gtk.Orientation.VERTICAL, spacing: 8, children: [
+           /* @__PURE__ */ jsxs(Gtk.Box, { orientation: Gtk.Orientation.VERTICAL, spacing: 2, children: [
+-            /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0447\u0430\u0442\u043E\u0432 agy" }),
++            /* @__PURE__ */ jsx(Gtk.Label, { class: "metric-title", xalign: 0, label: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0447\u0430\u0442\u043E\u0432 Codex" }),
+             /* @__PURE__ */ jsx(
+               Gtk.Label,
+               {
+@@ -14602,7 +14370,7 @@
+               Gtk.Button,
+               {
+                 class: "ai-new-chat-btn",
+-                tooltipText: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0447\u0430\u0442 agy",
++                tooltipText: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0447\u0430\u0442 Codex",
+                 onClicked: () => {
+                   ai.openConversation();
+                   IslandController.getDefault().closeImmediate();
+@@ -14617,15 +14385,15 @@
+         ] }),
+         /* @__PURE__ */ jsxs(Gtk.Box, { class: "m3-card ai-breakdown", orientation: Gtk.Orientation.VERTICAL, spacing: 6, children: [
+           /* @__PURE__ */ jsxs(Gtk.Box, { hexpand: true, children: [
+-            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "\u0412\u0445\u043E\u0434 (Input)" }),
++            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "Вход без кэша" }),
+             /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-val number", label: stats.as((s) => formatTokenCount(s.inputTokens)) })
+           ] }),
+           /* @__PURE__ */ jsxs(Gtk.Box, { hexpand: true, children: [
+-            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "\u041A\u044D\u0448 (Cache Hit)" }),
++            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "Из кэша" }),
+             /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-val accent number", label: stats.as((s) => formatTokenCount(s.cacheReadTokens)) })
+           ] }),
+           /* @__PURE__ */ jsxs(Gtk.Box, { hexpand: true, children: [
+-            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "\u0412\u044B\u0445\u043E\u0434 (Output)" }),
++            /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-label", xalign: 0, hexpand: true, label: "Выход" }),
+             /* @__PURE__ */ jsx(Gtk.Label, { class: "breakdown-val number", label: stats.as((s) => formatTokenCount(s.outputTokens)) })
+           ] })
+         ] }),
+@@ -14637,7 +14405,7 @@
+               {
+                 class: "proxy-title",
+                 xalign: 0,
+-                label: stats.as((s) => `\u0428\u043B\u044E\u0437: ${s.proxyRoute}`)
++                label: stats.as((s) => `Codex CLI · ${s.version}`)
+               }
+             ),
+             /* @__PURE__ */ jsx(
+@@ -14646,7 +14414,7 @@
+                 class: "proxy-sub number",
+                 xalign: 0,
+                 label: stats.as(
+-                  (s) => `\u041E\u0442\u0432\u0435\u0442\u043E\u0432: ${s.proxyAnswers}` + (s.proxyLatencyMs !== null ? ` \xB7 \u041F\u0438\u043D\u0433 ${s.proxyLatencyMs} \u043C\u0441` : "") + ` \xB7 \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E ${s.lastUpdatedText}`
++                  (s) => `Локальная история · Обновлено ${s.lastUpdatedText}` + (s.missing ? ` · Пропущено: ${s.missing}` : "")
+                 )
+               }
+             )
+@@ -19189,13 +18957,13 @@
+             /* @__PURE__ */ jsxs(Gtk.Box, { class: "ai-chats-header", spacing: 10, children: [
+               /* @__PURE__ */ jsx(Gtk.Box, { class: "ai-chats-badge", valign: Gtk.Align.CENTER, children: /* @__PURE__ */ jsx(Gtk.Image, { iconName: "applications-science-symbolic" }) }),
+               /* @__PURE__ */ jsxs(Gtk.Box, { orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER, spacing: 2, children: [
+-                /* @__PURE__ */ jsx(Gtk.Label, { class: "ai-chats-title", xalign: 0, label: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0447\u0430\u0442\u043E\u0432 \u0418\u0418" }),
++                /* @__PURE__ */ jsx(Gtk.Label, { class: "ai-chats-title", xalign: 0, label: "История чатов Codex" }),
+                 /* @__PURE__ */ jsx(
+                   Gtk.Label,
+                   {
+                     class: "ai-chats-sub number",
+                     xalign: 0,
+-                    label: stats.as((s) => `\u041D\u0430\u0439\u0434\u0435\u043D\u043E \u0434\u0438\u0430\u043B\u043E\u0433\u043E\u0432: ${s.chats.length} \xB7 \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0447\u0430\u0442, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0432 agy`)
++                    label: stats.as((s) => `\u041D\u0430\u0439\u0434\u0435\u043D\u043E \u0434\u0438\u0430\u043B\u043E\u0433\u043E\u0432: ${s.chats.length} \xB7 \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0447\u0430\u0442, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0432 Codex`)
+                   }
+                 )
+               ] }),
+@@ -19204,7 +18972,7 @@
+                 {
+                   class: "ai-chats-new-btn",
+                   valign: Gtk.Align.CENTER,
+-                  tooltipText: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0447\u0430\u0442 \u0432 agy",
++                  tooltipText: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0447\u0430\u0442 \u0432 Codex",
+                   onClicked: () => {
+                     ai.openConversation();
+                     window_default.getDefault().close("ai-chats");
+@@ -19276,7 +19044,7 @@
+                             {
+                               class: "ai-chats-row-meta number",
+                               xalign: 0,
+-                              label: `${chat.modifiedText} \xB7 ${chat.stepCount} \u0448\u0430\u0433\u043E\u0432`
++                              label: `${chat.modifiedText} \xB7 ${chat.stepCount} запр.`
+                             }
+                           ),
+                           /* @__PURE__ */ jsx(
