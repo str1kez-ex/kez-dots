@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+BIN_DIR="${XDG_BIN_HOME:-$HOME/.local/bin}"
+if pgrep -x keztify-app >/dev/null 2>&1; then
+    exec "${BIN_DIR}/keztifyctl" toggle-ui
+else
+    nohup "${BIN_DIR}/keztify-app" >/dev/null 2>&1 &
+fi

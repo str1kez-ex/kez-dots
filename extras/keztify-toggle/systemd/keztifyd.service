@@ -1,0 +1,14 @@
+[Unit]
+Description=Keztify background audio daemon
+After=pipewire.service pipewire-pulse.service dbus.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/keztifyd
+Restart=on-failure
+RestartSec=2
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=default.target

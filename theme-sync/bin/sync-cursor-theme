@@ -283,12 +283,18 @@ def build_theme(body_hex: str, accent_hex: str) -> None:
 
         ICONS_DIR.mkdir(parents=True, exist_ok=True)
         backup_dir = ICONS_DIR / f".{THEME_NAME}.old"
-        if backup_dir.exists():
+        if backup_dir.is_symlink() or backup_dir.is_file():
+            backup_dir.unlink()
+        elif backup_dir.exists():
             shutil.rmtree(backup_dir)
-        if THEME_DIR.exists():
+        if THEME_DIR.is_symlink():
+            THEME_DIR.unlink()
+        elif THEME_DIR.exists():
             THEME_DIR.rename(backup_dir)
         shutil.copytree(staging_theme, THEME_DIR, symlinks=True)
-        if backup_dir.exists():
+        if backup_dir.is_symlink() or backup_dir.is_file():
+            backup_dir.unlink()
+        elif backup_dir.exists():
             shutil.rmtree(backup_dir)
 
         LEGACY_ICONS_DIR.mkdir(parents=True, exist_ok=True)

@@ -91,7 +91,8 @@ MODULE_IDS=(
     "visuals"
     "theme_sync"
     "glock_kill"
-    "dotify_toggle"
+    "keztify"
+    "lumi_toggle"
     "roxy_widget"
     "packages"
 )
@@ -103,7 +104,8 @@ declare -A MODULE_NAME=(
     [visuals]="Визуал и цвета (cava, pywal16 шаблоны и палитры)"
     [theme_sync]="Синк тем и скриншоты (sync-*-theme, systemd, kdeglobals)"
     [glock_kill]="Extras: glock-kill (CS2 AWP-kill оверлей на Alt+F4)"
-    [dotify_toggle]="Extras: dotify-toggle (скрипт переключения Dotify)"
+    [keztify]="Extras: keztify (интеграция Keztify: toggle-скрипт и systemd-демон)"
+    [lumi_toggle]="Extras: lumi-toggle (скрипт переключения Lumi)"
     [roxy_widget]="Extras: roxy-widget (сохранение позиции виджета)"
     [packages]="Установить недостающие пакеты (pacman + AUR/libastal)"
 )
@@ -115,7 +117,8 @@ declare -A MODULE_SELECTED=(
     [visuals]=1
     [theme_sync]=1
     [glock_kill]=0
-    [dotify_toggle]=0
+    [keztify]=1
+    [lumi_toggle]=0
     [roxy_widget]=0
     [packages]=1
 )
@@ -487,9 +490,19 @@ install_glock_kill() {
     deploy_item "extras/glock-kill/share" "${DATA_HOME}/glock-kill"
 }
 
-install_dotify_toggle() {
-    log_info "Установка dotify-toggle..."
-    deploy_dir_contents "extras/dotify-toggle/bin" "$BIN_HOME" true
+install_keztify() {
+    log_info "Установка интеграции Keztify..."
+    deploy_dir_contents "extras/keztify-toggle/bin" "$BIN_HOME" true
+    deploy_dir_contents "extras/keztify-toggle/systemd" "${CONFIG_HOME}/systemd/user" false
+    if [[ "$DRY_RUN" == false && -x "${BIN_HOME}/keztifyd" ]] && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        systemctl --user enable --now keztifyd.service >/dev/null 2>&1 || true
+    fi
+}
+
+install_lumi_toggle() {
+    log_info "Установка lumi-toggle..."
+    deploy_dir_contents "extras/lumi-toggle/bin" "$BIN_HOME" true
 }
 
 install_roxy_widget() {
@@ -514,7 +527,7 @@ install_packages() {
             network-manager-applet playerctl adwaita-fonts ttf-roboto noto-fonts-emoji
             xdg-user-dirs xdg-utils python patch python-gobject python-cairo
             gsettings-desktop-schemas glslang ffmpeg grim slurp wl-clipboard
-            libpulse sound-theme-freedesktop curl git pciutils
+            libpulse sound-theme-freedesktop curl git pciutils jq python-pillow
         )
         aur_pkgs+=(
             libastal-io-git libastal-4-git libastal-apps-git
@@ -625,7 +638,8 @@ main() {
     [[ "${MODULE_SELECTED[visuals]}" -eq 1 ]]       && install_visuals
     [[ "${MODULE_SELECTED[theme_sync]}" -eq 1 ]]    && install_theme_sync
     [[ "${MODULE_SELECTED[glock_kill]}" -eq 1 ]]    && install_glock_kill
-    [[ "${MODULE_SELECTED[dotify_toggle]}" -eq 1 ]] && install_dotify_toggle
+    [[ "${MODULE_SELECTED[keztify]}" -eq 1 ]]       && install_keztify
+    [[ "${MODULE_SELECTED[lumi_toggle]}" -eq 1 ]] && install_lumi_toggle
     [[ "${MODULE_SELECTED[roxy_widget]}" -eq 1 ]]   && install_roxy_widget
 
     if [[ "$DO_UPDATE" == true && "$DRY_RUN" == false ]]; then

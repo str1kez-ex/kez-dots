@@ -89,7 +89,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_THEME", "Colorshell-Dynamic")
 hl.env("XCURSOR_THEME", "Colorshell-Dynamic")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
--- Disabled: WEBKIT_DISABLE_DMABUF_RENDERER=1 forces WebKit2GTK (Dotify) into CPU software rendering
+-- Electron/Chromium/Lumi Wayland acceleration hints can be configured per-app
 -- hl.env("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 hl.env("NVD_BACKEND", "direct")
 hl.env("PATH", bin .. ":" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
@@ -158,14 +158,16 @@ hl.config({
 
         blur = {
             enabled           = true,
-            size              = 7,
-            passes            = 4,
+            size              = 9,
+            passes            = 3,
             new_optimizations = true,
             ignore_opacity    = true,
             popups            = true,
-            noise             = 0.0117,
-            vibrancy          = 0.24,
-            vibrancy_darkness = 0.12,
+            noise             = 0.014,
+            contrast          = 0.94,
+            brightness        = 0.86,
+            vibrancy          = 0.16,
+            vibrancy_darkness = 0.24,
         },
     },
 
@@ -331,7 +333,7 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mainMod .. " + space", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(bin .. "colorshell toggle -w control-center"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(bin .. "colorshell island"))
 hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(bin .. "colorshell settings"))
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(bin .. "colorshell island"))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(bin .. "colorshell record toggle"))
@@ -341,8 +343,12 @@ if has_bin("axiom-browser") then
 elseif cmd_exists("firefox") then
     hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("firefox"))
 end
-if has_bin("dotify-toggle") then
-    hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(bin .. "dotify-toggle"))
+if has_bin("keztify-toggle") then
+    hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(bin .. "keztify-toggle"))
+elseif has_bin("lumi-toggle") then
+    hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(bin .. "lumi-toggle"))
+elseif cmd_exists("lumi") then
+    hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("lumi"))
 end
 if has_bin("region-helper") then
     hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(bin .. "region-helper --toggle"))
@@ -408,7 +414,7 @@ hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_S
 hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
 
--- Media controls via colorshell (MPRIS: Dotify, browsers, etc.)
+-- Media controls via colorshell (MPRIS: Keztify, Lumi, browsers, etc.)
 hl.bind("XF86AudioNext",  hl.dsp.exec_cmd(bin .. "colorshell media next"),       { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(bin .. "colorshell media play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd(bin .. "colorshell media play-pause"), { locked = true })
@@ -517,21 +523,48 @@ hl.window_rule({
     opaque = true,
 })
 
--- Dotify: floating medium-sized centered window
+-- Keztify Music Player: floating centered frosted window
 hl.window_rule({
-    name   = "dotify-floating",
-    match  = { class = "^(com\\.dotify\\.app)$" },
+    name    = "keztify-floating",
+    match   = { class = "^(keztify-app)$" },
 
-    float  = true,
-    size   = "1100 720",
-    center = true,
+    float   = true,
+    size    = "1280 780",
+    center  = true,
+    opacity = "0.96 override 0.90 override 1.0 override",
+})
+
+-- Lumi Music: floating centered frosted window
+hl.window_rule({
+    name    = "lumi-floating",
+    match   = { class = "^([Ll]umi)$" },
+
+    float   = true,
+    size    = "1160 760",
+    center  = true,
+    opacity = "0.96 override 0.90 override 1.0 override",
 })
 
 -- Let colorshell runner handle its own spring entrance/exit CSS animation cleanly
 hl.layer_rule({
     name    = "runner-layer",
-    match   = { namespace = "^runner$" },
+    match   = { namespace = "^(runner|kezrun|widget-drawer)$" },
     no_anim = true,
+})
+
+-- Unified frosted-glass blur across top-bar, Dynamic Island, kezrun, Dock, widgets & OSD
+hl.layer_rule({
+    name         = "colorshell-glass-blur",
+    match        = { namespace = "^(top-bar|center-window|kezrun|runner|dock|widget-drawer|floating-notifications|osd|tray-popup|desktop-widgets)$" },
+    blur         = true,
+    ignore_alpha = 0.25,
+})
+
+hl.layer_rule({
+    name         = "colorshell-backdrop-blur",
+    match        = { namespace = "^(apps-drawer|logout-menu|ai-chats)$" },
+    blur         = true,
+    ignore_alpha = 0.15,
 })
 
 -- Instant zero-fade overlay for Alt+F4 MLG pistol kill
@@ -558,15 +591,14 @@ hl.window_rule({
     center = true,
 })
 
--- kezz dot's Global Settings: floating centered window (opaque unless preview mode active)
+-- kezz dot's Global Settings: floating centered window with frosted backdrop blur
 hl.window_rule({
-    name    = "kezz-settings-floating",
-    match   = { title = "^(kezz dot's — Настройки)$" },
+    name   = "kezz-settings-floating",
+    match  = { title = "^(kezz dot's — Настройки)$" },
 
-    float   = true,
-    size    = "1060 700",
-    center  = true,
-    opacity = "1.0 override 1.0 override",
+    float  = true,
+    size   = "1060 700",
+    center = true,
 })
 
 -- Load confirmed device/color/cursor state before machine-local overrides.

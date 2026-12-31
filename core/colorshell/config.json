@@ -1,14 +1,14 @@
 {
     "notifications": {
         "timeout_low": 4000,
-        "timeout_normal": 6000,
+        "timeout_normal": 3000,
         "timeout_critical": 0,
-        "position_h": "right",
+        "position_h": "left",
         "position_v": "top",
         "dismiss_on_unhover": false,
         "hold_on_hover": true,
         "monitor": "",
-        "play_sound": false,
+        "play_sound": true,
         "sound_sink": ""
     },
     "night_light": {
@@ -17,11 +17,12 @@
     "bar": {
         "position": "top",
         "floating": true,
-        "height": 38,
-        "margin_x": 56,
-        "border_radius": 12,
-        "opacity": 0.92,
+        "height": 39,
+        "margin_x": 16,
+        "border_radius": 23,
+        "opacity": 0.9,
         "left_modules": [
+            "launcher",
             "workspaces",
             "tray",
             "focused_window"
@@ -42,31 +43,25 @@
         "show_focused_window": true,
         "show_tray": true
     },
-    "control_center": {
-        "position_h": "right",
-        "width": 404,
-        "default_tab": "main",
-        "show_user": true,
-        "show_quick_actions": true,
-        "show_wifi_tile": true,
-        "show_bt_tile": true,
-        "show_nightlight_tile": true,
-        "show_dnd_tile": true,
-        "show_device_shortcuts": true,
-        "show_volume_slider": true,
-        "show_mic_slider": true,
-        "show_brightness_slider": true,
-        "show_recording_card": true
-    },
     "desktop_widgets": {
         "clock_enabled": true,
-        "clock_scale": 1.0,
+        "clock_scale": 1,
         "weather_enabled": true,
         "weather_source": "auto",
-        "weather_city": "",
+        "weather_city": "Penza",
         "weather_unit": "C",
         "cava_enabled": true,
+        "clock_style": "stacked",
+        "calendar_enabled": false,
+        "system_enabled": false,
+        "widget_opacity": 0.8964583333333334,
         "cava_opacity": 0.9
+    },
+    "dock": {
+        "enabled": false,
+        "icon_size": 36,
+        "show_running": true,
+        "auto_hide": true
     },
     "screen_recording": {
         "capture_mode": "screen",
@@ -81,7 +76,7 @@
         "fps": 30,
         "quality": "medium",
         "codec": "auto",
-        "extension": "mp4",
+        "extension": "mkv",
         "include_cursor": true,
         "play_sounds": true,
         "show_indicator": true,
@@ -89,10 +84,18 @@
         "indicator_opacity": 0.32,
         "retention_days": 3
     },
+    "color": {
+        "engine": "pywal16",
+        "scheme": "dark",
+        "backend": "default"
+    },
     "wallpaper": {
+        "dirs": [
+            "~/wallpapers"
+        ],
         "positioning": "cover",
-        "color_mode": "darken",
-        "splash": false
+        "splash": false,
+        "color_mode": "darken"
     },
     "workspaces": {
         "always_show_id": true,
@@ -102,13 +105,16 @@
     "aliases": {
         "terminal": "kitty",
         "file_manager": "dolphin",
-        "media": "dotify"
+        "media": "keztify"
     },
     "runner": {
-        "search_on_open": false,
+        "search_on_open": true,
         "max_results": 24,
         "ignore_empty_search": true,
-        "show_tips": true
+        "show_tips": true,
+        "search_engine": "google",
+        "focus_browser_on_search": false,
+        "web_fallback": true
     },
     "clock": {
         "date_format": "%A %d, %H:%M"

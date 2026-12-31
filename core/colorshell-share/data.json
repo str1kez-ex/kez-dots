@@ -1,4 +1,5 @@
 {
+    "bluetooth_default_adapter": "E8:B0:C5:AA:59:55",
     "control_center": {},
     "night_light": {
         "temperature": 6000,
@@ -6,8 +7,43 @@
         "identity": true
     },
     "desktop_clock": {
-        "x": 62,
-        "y": 276
+        "x": 45,
+        "y": 297
     },
-    "runner_style": "expressive"
+    "desktop_weather": {
+        "x": 52,
+        "y": 231
+    },
+    "desktop_calendar": {
+        "x": 42,
+        "y": 410
+    },
+    "desktop_system": {
+        "x": 1459,
+        "y": 58
+    },
+    "dock": {
+        "pinned_apps": [
+            "kitty",
+            "firefox",
+            "dolphin",
+            "keztify",
+            "sunbird"
+        ]
+    },
+    "calendar": {
+        "reminders": [
+            {
+                "id": "rem_1798675584036_496",
+                "text": "Записать в обсидиан свои бысли",
+                "date": "2026-12-31",
+                "time": "19:00",
+                "repeat": "daily",
+                "enabled": true
+            }
+        ]
+    },
+    "input_base_dpi": 800,
+    "ai_provider": "auto",
+    "runner_style": "hud"
 }

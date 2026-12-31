@@ -1,17 +1,27 @@
 # kez-dots
 
-Модульные dotfiles для **Arch Linux + Hyprland (Lua)** с **Colorshell** (включая **Dynamic Island**, лаунчер, центр управления, уведомления), динамической генерацией тем под обои (`pywal16`), синхронизацией тем приложений и интерактивным установщиком.
+Модульные dotfiles для **Arch Linux + Hyprland (Lua)** с **Colorshell M3D** (Dynamic Island, **kezrun**, **Dock**, **Меню виджетов**, **Material 3 Expressive** настройки, системный трей, календарь с напоминаниями, погода в топ-баре), динамической генерацией палитры (`pywal16`), синхронизацией тем приложений и интерактивным установщиком.
 
 ## Что внутри
 
 | Модуль | Содержимое | Куда ставится |
 | --- | --- | --- |
-| `core` | `hyprland.lua`, `hyprlock.conf`, `hyprpaper.conf`, `colorshell` + `resources.gresource`, курсор `Colorshell-Dynamic`, `Colorshell.colors`, шрифты | `~/.config/{hypr,colorshell}`, `~/.local/{bin,share}`, `~/.fonts` |
-| `wallpapers` | Подборка обоев (в т.ч. `detective-spiderman.jpg` по умолчанию) | `~/wallpapers` |
+| `core` | `hyprland.lua` (Kawase blur + правила окон), `hyprlock.conf`, `hyprpaper.conf`, `colorshell` + `resources.gresource`, курсор `Colorshell-Dynamic`, `Colorshell.colors`, шрифты | `~/.config/{hypr,colorshell}`, `~/.local/{bin,share}`, `~/.fonts` |
+| `wallpapers` | Подборка из 100+ тёмных минималистичных и атмосферных обоев (1080p–4K) | `~/wallpapers` |
 | `terminal` | `kitty`, `fish`, `starship.toml`, `fastfetch` (с логотипами) | `~/.config/{kitty,fish,fastfetch,starship.toml}` |
 | `visuals` | `cava` (конфиг, темы, шейдеры) и шаблоны/схемы `pywal16` | `~/.config/{cava,wal}` |
 | `theme-sync` | `sync-cursor-theme`, `sync-dolphin-theme`, `sync-firefox-theme`, `sync-ayugram-theme`, `sync-axiom-theme`, `screenshot-full`, `screenshot-region`, `systemd` user-юниты, `kdeglobals`, `dolphinrc` | `~/.local/bin`, `~/.config/systemd/user`, `~/.config/{kdeglobals,dolphinrc}` |
-| `extras` *(опционально)* | `glock-kill` (CS2-оверлей на `Alt+F4`), `dotify-toggle`, `roxy-widget` | `~/.local/bin`, `~/.local/share/glock-kill`, `~/.config/roxy-widget` |
+| `extras` *(опционально)* | `keztify-toggle` + `keztifyd.service`, `glock-kill` (`Alt+F4`), `lumi-toggle`, `roxy-widget` | `~/.local/bin`, `~/.config/systemd/user`, `~/.local/share/glock-kill`, `~/.config/roxy-widget` |
+
+## Основные компоненты
+
+- **Dynamic Island (`Super + A` / топ-бар)**: мягкая капсула в топ-баре с 144Hz аудио-волной, эмбиент-свечением, уведомлениями, плеером (MPRIS: Keztify, Lumi, браузеры), системным монитором, календарём с напоминаниями и вкладкой ИИ.
+- **Погода в топ-баре и на столе**: общий `WeatherService` (Open-Meteo / wttr.in / Met.no) с отображением прямо в топ-баре и на рабочем столе.
+- **`kezrun` (`Super + Space` / кнопка Dock)**: минималистичный раннер с поиском приложений, звёздочкой закрепления в Dock (`★` / `Ctrl+D`), действиями `>`, сменой пресетов темы `>theme`, буфером обмена `>clip`, обоями `#`, калькулятором и веб-поиском.
+- **Нижний Dock**: включается в Настройках, поддерживает закреплённые и запущенные окна, бейджи количества окон и автоскрытие.
+- **Меню виджетов (`colorshell widgets`)**: левая панель выбора стилей часов (`Stacked`, `Digital`, `Minimal`, `Oval Pill`, `Poster`), погоды, календаря, системного монитора, Cava и готовых макетов стола.
+- **Настройки `kezz dot's` (`Super + I`)**: стиль Material 3 Expressive (`material3des`) без затемнения/прозрачности при редактировании.
+- **Системный трей**: обновлённое всплывающее меню в стиле Dynamic Island с карточками приложений и контекстными меню.
 
 ## Быстрая установка одной командой (из интернета)
 
@@ -50,10 +60,10 @@ cd ~/kez-dots
 | Клавиши | Действие |
 | --- | --- |
 | `SUPER + Q` | Открыть терминал (`kitty`) |
-| `SUPER + Space` | Colorshell Runner |
-| `SUPER + N` | Панель управления (`Пульт / Устройства / Запись`) |
-| `SUPER + I` | Глобальные настройки (`kezz dot's`) |
-| `SUPER + A` | Dynamic Island |
+| `SUPER + Space` | `kezrun` (лаунчер, команды `>`, темы `>theme`, закрепление в Dock) |
+| `SUPER + M` | Открыть / свернуть музыкальный плеер (`keztify-toggle`) |
+| `SUPER + N` / `SUPER + A` | Dynamic Island |
+| `SUPER + I` | Глобальные настройки (`kezz dot's`, Material 3 Expressive) |
 | `SUPER + R` | Запись отката (старт / стоп с последними настройками) |
 | `SUPER + X` | Logout Menu |
 | `SUPER + E` | Файловый менеджер (`hyprfm` / `dolphin-colorshell`) |
@@ -64,34 +74,7 @@ cd ~/kez-dots
 | `SUPER + V` / `SUPER + F` | Floating / Fullscreen |
 | `ALT + SHIFT` | Переключение раскладки (`us, ru`) |
 
-## Кастомизация под свой ПК
+## Кастомизация и проверка
 
-В конце `~/.config/hypr/hyprland.lua` автоматически подхватывается опциональный файл `~/.config/hypr/local.lua` (`pcall(require, "local")`), так что настройки мониторов и личные бинды можно вынести туда без конфликтов при `git pull`.
-
-### ИИ в Dynamic Island
-
-Откройте **Super + A → ИИ**. Встроена поддержка **Antigravity (`agy`)**, **Codex CLI** и **OpenCode** с переключением провайдера прямо в интерфейсе (выбор сохраняется в `~/.local/state/colorshell/ai-provider`). Для явного стартового режима можно задать `hl.env("COLORSHELL_AI", "agy" | "codex" | "opencode")` в `~/.config/hypr/local.lua`.
-
-- Источники данных: для `agy` — локальные логи `~/.gemini/antigravity-cli`, для Codex — `state_*.sqlite` и журналы в `CODEX_HOME` (`~/.codex`), для OpenCode — `opencode/opencode.db` в `$XDG_DATA_HOME`. Базы Codex/OpenCode читаются в режиме только для чтения.
+- В конце `~/.config/hypr/hyprland.lua` подхватывается `~/.config/hypr/local.lua` (`pcall(require, "local")`).
 - Для проверки целостности сборки и скриптов запустите `bash tests/check-colorshell.sh` (нужен Node.js и Python 3).
-
-### Глобальные настройки (`Super + I`) — экраны, мышь, курсор, цвет и DDC/CI
-
-В **Super + I** (а также через быстрые кнопки в **Super + N**) доступны:
-- **Мониторы**: визуальное перетаскивание экранов, штатные и принудительные кастомные режимы 50–75 Гц (`custom_modes.py`), масштаб, поворот/зеркало, 8/10 бит, VRR, программная цветокоррекция GLSL-шейдером по каждому экрану (`color.json` / `color.lua`) и прямое управление монитором по DDC/CI (`ddcutil`).
-- **Ввод и курсор**: пересчёт чувствительности по DPI (`custom` кривая и коэффициент), пресеты ARDOR GAMING Fury, настройки колеса/фокуса/GTK double-click & drag, а также кастомный цвет и размер курсора (`theme-sync`) и автоскрытие курсора.
-- Критичные изменения экрана и указателя защищены 15-секундным таймером подтверждения с автоматическим откатом. Подтверждённые параметры сохраняются в `~/.local/state/colorshell` и `~/.config/hypr/local.lua`.
-
-### Уведомления
-
-Настройки монитора и звука уведомлений доступны в **Super + I → Colorshell → Уведомления**, а также через переменные в `local.lua` (`hl.env`):
-
-| Переменная | Назначение |
-| --- | --- |
-| `COLORSHELL_NOTIFICATION_MONITOR` | Имя выхода из `hyprctl monitors`. Если выход отключён, используется активный монитор. |
-| `COLORSHELL_NOTIFICATION_SOUND` | Значение `1` включает звук через `paplay` (`0` выключает). |
-| `COLORSHELL_NOTIFICATION_SINK` | Имя устройства из `pactl list short sinks`. По умолчанию используется текущий выход. |
-
-### Ввод в терминале
-
-В Fish **Ctrl + A** выделяет текущую команду. В Kitty с Codex CLI эта комбинация выделяет черновик. **Ctrl + C** копирует выделенный текст, **Backspace** удаляет его, **Esc** снимает выделение. Для длинных черновиков можно запускать `env VISUAL="$HOME/.config/kitty/codex-draft" codex`. Средняя кнопка мыши в Kitty включает и выключает автопрокрутку.
